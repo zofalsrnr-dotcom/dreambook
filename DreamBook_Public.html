@@ -1892,7 +1892,7 @@ step=B.stage=n;applyFont();byId113('nav').innerHTML=steps.map((s,k)=>btn('<i>0'+
 function stats(){let n=count();byId113('goal').innerHTML='<b>'+n+'자</b> / '+B.min+'자<progress max='+B.min+' value='+n+'></progress>';if(byId113('numbers'))byId113('numbers').textContent=n+'자 · '+B.text.split(/\n+/).filter(x=>x.trim()).length+'문단 · 목표 '+B.min+'자'}
 function synced(){return B.pages.length>1&&B.pages.slice(1).map(p=>p.text).join('')===B.text}
 
-function exportText(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([B.title+'\n'+B.author+'\n\n'+B.text],{type:'text/plain;charset=utf-8'}));a.download=(B.title||'나의 동화')+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function exportText(){byId113("manu")?.commitManuscript?.();let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([B.title+'\n'+B.author+'\n\n'+B.text],{type:'text/plain;charset=utf-8'}));a.download=(B.title||'나의 동화')+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 byId113('restore').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.value='';try{if(f.size>60000000)throw Error();let b=check(JSON.parse(await f.text()));if(!Array.isArray(b.seed)||!Array.isArray(b.cards)||!Array.isArray(b.locks)||!Array.isArray(b.checks)||!b.replies||typeof b.replies!=='object'||![7,8,9,10].includes(b.v)||typeof b.text!='string'||b.seed.length!==5||!b.seed.every(v=>typeof v=='string')||!Array.isArray(b.people)||!Number.isInteger(b.stage)||!steps[b.stage]||![b.sz,b.min,b.target,b.font,b.fmt,b.artStyle].every(Number.isInteger)||!sizes[b.fmt]||!b.pages.every(p=>!p.layout||layouts.includes(p.layout))||!b.people.every(p=>!p.pic||/^data:image\/(png|jpeg);base64,/.test(p.pic)))throw Error();await importLocal(b)}catch{alert('꿈책방 작품 파일(.dreambook 또는 .json)을 확인하세요. PDF는 편집할 수 없어요.')}} 
 
 
@@ -2066,7 +2066,7 @@ function review10(k=0){
 function return10(){byId113('dlg').close();let t=work.querySelector('.bar10 textarea');t.parentElement.open=true;t.focus();t.select()}
 
 
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&active11)flush().catch(()=>{})});window.addEventListener('pagehide',()=>{if(active11)flush().catch(()=>{})})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&active11){byId113("manu")?.commitManuscript?.();flush().catch(()=>{})}});window.addEventListener('pagehide',()=>{if(active11){byId113('manu')?.commitManuscript?.();flush().catch(()=>{})}})
 
 const questions=['주인공은 누구인가요?','어디에서 일어나나요?','어떤 사건이 생기나요?','어떻게 해결하나요?','어떤 마음을 전하고 싶나요?'],decks=[
 ['장르','따뜻한 유쾌한 신비한 조마조마한 엉뚱한 가슴_뭉클한','모험담 일상동화 판타지 추리극 성장동화 우정_이야기 가족_이야기 탐험기 여행기 과학동화'],
@@ -2373,7 +2373,7 @@ function makeLink(){
 function saveQR(){$d('qr').toBlob(b=>give(b,'꿈책방_수업_QR.png'))}
 async function clipLocal(id){let el=$d(id);el.select();try{await navigator.clipboard.writeText(el.value);toast('복사했어요.')}catch{if(!document.execCommand('copy'))alert('선택한 글을 직접 복사해 주세요.')}}
 function give(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/[\\/:*?"<>|]/g,'_');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),90000)}
-function downloadBook(){give(new Blob([JSON.stringify(B)],{type:'application/json'}),(B.title||'나의 동화').slice(0,64)+'.dreambook')}
+function downloadBook(){byId113("manu")?.commitManuscript?.();give(new Blob([JSON.stringify(B)],{type:'application/json'}),(B.title||'나의 동화').slice(0,64)+'.dreambook')}
 function canLeave12(){return true}
 function openStorage(){return new Promise((ok,no)=>{
  let q=indexedDB.open('dreambook.public.'+location.pathname.replace(/index\.html$/,''),1)
@@ -2386,23 +2386,75 @@ function localData(op,val){return new Promise((ok,no)=>{
  tx.oncomplete=()=>ok(q.result);tx.onabort=tx.onerror=()=>no(tx.error||Error('저장하지 못했어요.'))
 })}
 function statusLocal(t){$d('state').textContent=t}
+
+let stamp28=null,history28=[],since28=0
+function stampOf28(x){return x?(x.stamp28||'old-'+x.date):null}
+function words28(b){return {title:b.title,author:b.author,seed:[...b.seed],plot:[...(b.plot||['','','','',''])],text:b.text}}
+function plan28(old,b,stamp){
+ let fork=stampOf28(old)!==stamp,history=old?.history28?.slice()||[]
+ if(fork){b.id=uid();b.title=(b.title||'제목 없는 이야기').slice(0,51)+' (다른 탭 사본)';history=history28.slice()}
+ else if(old){
+  let w=words28(old.b),cut=count(w.text)>count(b.text)*1.5
+  if(JSON.stringify(w)!==JSON.stringify(words28(b))&&(w.text.trim()||w.seed.some(Boolean)||w.plot.some(Boolean))){
+   let rec={date:old.date,w,cut}
+   if(!cut&&history[0]&&!history[0].cut&&rec.date-history[0].date<60000&&history.length>1&&!history[1].cut&&rec.date-history[1].date<60000)history.shift()
+   history.unshift(rec)
+   history=history.slice(0,20)
+  }
+ }
+ return {fork,item:{id:b.id,type:'book',course,date:b.date,b,history28:history,stamp28:uid()}}
+}
+function write28(b,stamp){
+ if(!db){let r=plan28(inMemory.get(b.id),b,stamp);return localData('put',r.item).then(()=>r)}
+ return new Promise((ok,no)=>{
+  let tx=db.transaction('books','readwrite'),s=tx.objectStore('books'),q=s.get(b.id),r
+  q.onsuccess=()=>{try{r=plan28(q.result,b,stamp);if(r.fork)s.add(r.item);else s.put(r.item)}catch(e){tx.abort();no(e)}}
+  tx.oncomplete=()=>ok(r)
+  tx.onabort=tx.onerror=()=>no(tx.error||Error('기기에 저장하지 못했어요.'))
+ })
+}
 function save(edit=true){
  if(!active11||!B)return
  if(edit)B.status='작업 중'
- B.date=Date.now();edited++;statusLocal(db?'저장 대기':'임시 작업 · 파일 저장 필요');clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),650)
+ if(!edited)since28=Date.now()
+ B.date=Date.now();edited++;statusLocal(db?'저장 대기':'임시 작업 · 파일 저장 필요')
+ clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),Math.max(0,Math.min(500,4000-(Date.now()-since28))))
 }
 async function flush(){
  clearTimeout(timer)
  if(pending){await pending;if(edited)return flush();return}
  if(!edited||!active11)return
- let snapshot=copy(B),v=edited
- pending=localData('put',{id:snapshot.id,type:'book',course,date:snapshot.date,b:snapshot}).then(()=>{if(v===edited)edited=0;statusLocal(db?'✓ 이 기기에 저장됨':'창을 닫기 전 파일 저장')}).catch(e=>{statusLocal('저장 실패 · 파일로 저장하세요');toast('저장 공간을 확인하고 작품 파일을 내려받으세요.');throw e}).finally(()=>pending=null)
+ let book=B,v=edited,snapshot=copy(B),oldTitle=B.title
+ pending=write28(snapshot,stamp28).then(({item,fork})=>{
+  if(B!==book)return
+  stamp28=item.stamp28;history28=item.history28
+  if(fork){B.id=item.id;if(B.title===oldTitle)B.title=item.b.title
+   let field=work.querySelector('input.title');if(field)field.value=B.title
+   toast('다른 탭에서 작품이 바뀌어 사본을 만들었어요. 내 책장에서 두 작품을 확인하세요.')}
+  if(v===edited)edited=0
+  statusLocal(!db?'창을 닫기 전 파일 저장':edited?'저장 대기':'✓ 이 기기에 저장됨')
+ }).catch(e=>{statusLocal('저장 실패 · 파일로 저장하세요');toast('지금 저장을 눌러 작품 파일을 내려받으세요.');throw e}).finally(()=>pending=null)
  await pending
 }
-async function now11(){try{save(false);await flush();if(!db)downloadBook()}catch{downloadBook()}}
-function files(){modal('<h2>다음 시간에 이어 쓰기</h2><p>작품 파일에는 원고와 그림, 메모가 모두 들어 있어요. 내 파일 앱이나 개인 드라이브에 보관하고 친구에게는 완성한 PDF만 보내세요.</p>'+row(btn('작품 파일 저장','downloadBook()','green')+btn('원고만 저장','exportText()')+btn('다른 작품 불러오기',"$d('restore').click()")))}
-function help(){modal('<h2>나만의 동화책을 만들어요</h2><p>① 이야기 씨앗 다섯 칸과 사건 순서를 정해요.<br>② 내 말로 원고를 쓰고 퇴고 수첩을 확인해요.<br>③ 쪽을 나누고 삽화를 넣은 뒤 출판하기를 눌러요.<br>④ PDF를 저장한 뒤 패들렛에서 ＋ 버튼으로 첨부해요.</p><p>다음 시간에는 같은 기기와 브라우저로 접속하세요. 공용 기기는 다른 친구도 책장을 볼 수 있어요. 작품 파일을 별도로 보관하세요.</p>'+btn('예시 원고 열기','example()'))}
-function enterBook(b){
+async function now11(){
+ byId113('manu')?.commitManuscript?.()
+ try{save(false);await flush();if(!db)downloadBook()}catch{downloadBook()}
+}
+async function records28(){
+ try{await flush()}catch{toast('현재 글은 파일로 따로 보관하세요.')}
+ modal('<h2>이전 글 찾기</h2><p>이 기기에서 글이 바뀔 때 이전 내용을 최대 20개까지 남겨요. 작품을 삭제하거나 브라우저 데이터를 지우면 기록도 사라져요.</p><p>복구하면 지금 그림에 예전 제목, 작가명, 씨앗, 이야기 흐름과 본문을 담은 새 작품이 생겨요. 쪽 나누기를 다시 확인하세요.</p>'+(history28.length?history28.map((r,k)=>'<details class="card"><summary>'+new Date(r.date).toLocaleString('ko-KR')+' · '+count(r.w.text)+'자'+(r.cut?' · 글이 줄기 전':'')+'</summary><h3>'+esc(r.w.title||'제목 없음')+'</h3><p>'+esc(r.w.seed.join(' · '))+'</p><p>'+esc(r.w.plot.join(' · '))+'</p><p style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto">'+esc(r.w.text)+'</p>'+btn('이 글을 사본으로 열기','recover28('+k+')','green')+'</details>').join(''):'<p class=hint>아직 이전 글이 없어요.</p>')+btn('파일 메뉴','files()'))
+}
+async function recover28(k){
+ let r=history28[k];if(!r||!confirm('현재 작품을 남겨 두고 새 사본을 만들까요?'))return
+ try{await flush();if(!db){downloadBook();return toast('기기 저장이 꺼져 있어 사본을 만들 수 없어요.')}
+ let b=Object.assign(copy(B),copy(r.w),{id:uid(),stage:2,checks:[],date:Date.now(),draft:'',draftOpen:false,status:'작업 중'})
+ delete b.before15;b.title=(b.title||'제목 없는 이야기').slice(0,52)+' (복구)'
+ let r2=await write28(b,null);enterBook(b,r2.item);toast('복구한 사본을 열었어요. 원래 작품은 내 책장에 있어요.')
+ }catch{toast('사본을 저장하지 못했어요. 현재 작품을 파일로 저장하세요.')}
+}
+function files(){modal('<h2>다음 시간에 이어 쓰기</h2><p>작품 파일에는 원고와 그림, 메모가 모두 들어 있어요. 내 파일 앱이나 개인 드라이브에 보관하고 친구에게는 완성한 PDF만 보내세요.</p>'+row(btn('작품 파일 저장','downloadBook()','green')+btn('원고만 저장','exportText()')+btn('이전 글 찾기','records28()')+btn('다른 작품 불러오기',"$d('restore').click()")))}
+function help(){modal('<h2>나만의 동화책을 만들어요</h2><p>① 이야기 씨앗 다섯 칸과 사건 순서를 정해요.<br>② 내 말로 원고를 쓰고 퇴고 수첩을 확인해요.<br>③ 쪽을 나누고 삽화를 넣은 뒤 출판하기를 눌러요.<br>④ PDF를 저장한 뒤 패들렛에서 ＋ 버튼으로 첨부해요.</p><p>글을 지웠다면 파일 → 이전 글 찾기에서 사본으로 복구하세요. 다음 시간에는 같은 기기와 브라우저로 접속하세요. 공용 기기는 다른 친구도 책장을 볼 수 있어요. 작품 파일을 별도로 보관하세요.</p>'+btn('예시 원고 열기','example()'))}
+function enterBook(b,x=null){stamp28=stampOf28(x);history28=x?.history28?.slice()||[];
  active11=false;edited=0;clearTimeout(timer);cache.clear();last9=batchState9=null
  b.min=cfg.min;b.target=cfg.target;active11=true
  gate.hidden=true;$d('top11').hidden=$d('frame').hidden=false
@@ -2413,24 +2465,24 @@ async function importLocal(b){
  if(active11)await flush()
  b.id=uid();enterBook(b)
 }
-async function exit11(){
+async function exit11(){byId113("manu")?.commitManuscript?.();
  try{await flush()}catch{return files()}
  if(!db&&!confirm('자동 저장이 꺼져 있어요. 작품 파일을 저장했나요?'))return
  if(db&&confirm('이 기기에 저장했어요. 다른 기기에서 이어 쓰거나 공용 기기를 사용한다면 작품 파일도 저장할까요?'))downloadBook()
- active11=false;B=null;cache.clear();work.innerHTML='';$d('nav').innerHTML='';window.speechSynthesis?.cancel();await landing()
+ active11=false;B=null;history28=[];stamp28=null;cache.clear();work.innerHTML='';$d('nav').innerHTML='';window.speechSynthesis?.cancel();await landing()
 }
-async function removeLocal(id){if(!confirm('이 기기에서 이 기록을 지울까요? 지우면 되돌릴 수 없어요.'))return;await localData('delete',id);await landing()}
+async function removeLocal(id){if(!confirm('이 기기에서 이 기록과 이전 글도 지울까요? 지우면 되돌릴 수 없어요.'))return;await localData('delete',id);await landing()}
 function cardLocal(x,n){
  let b=x.b
  return '<article class=manu><small>'+esc(x.course===course?'이 수업':x.course?'다른 수업':'자유 글쓰기')+'　·　'+new Date(x.date).toLocaleDateString('ko-KR')+'</small><h3>'+esc(b.title||'제목 없는 이야기')+'</h3><p>'+esc(steps[b.stage])+' · '+count(b.text)+'자</p>'+row(btn('이어 쓰기','resumeLocal('+n+')','green')+btn('삭제','removeLocal(shelf['+n+'].id)','mini'))+'</article>'
 }
-function resumeLocal(n){let x=shelf[n];if(x.course!==course&&!confirm('현재 수업의 목표와 제출처를 적용한 사본을 만들까요?'))return;let b=copy(x.b);if(x.course!==course)b.id=uid();enterBook(b)}
+function resumeLocal(n){let x=shelf[n];if(x.course!==course&&!confirm('현재 수업의 목표와 제출처를 적용한 사본을 만들까요?'))return;let b=copy(x.b);if(x.course!==course)b.id=uid();enterBook(b,x.course===course?x:null)}
 async function landing(){
  $d('top11').hidden=$d('frame').hidden=true;gate.hidden=false
  let all=await localData('getAll');all.sort((a,b)=>b.date-a.date)
  shelf=all.filter(x=>x.type==='book');reviews=all.filter(x=>x.type==='review'&&x.course===course)
  let notice=courseError||(!db?'브라우저 저장을 사용할 수 없어요. 창을 닫기 전에 작품 파일을 내려받으세요.':'')
- gate.innerHTML='<main class=landing><div class=mast><b>꿈책방</b><span>어린이 작가의 작업실</span><div class=grow></div>'+btn('교사용 수업 링크','lesson()')+'</div>'+(notice?'<p class=warning>'+esc(notice)+'</p>':'')+'<section class=welcome><div><div class=eyebrow>'+esc(cfg.name)+'</div><h1>한 문장씩,<br>내 이야기가 책이 돼요.</h1><p>원고 '+cfg.min+'자 이상　·　본문 '+cfg.target+'쪽 이상</p>'+row(btn('새 동화 쓰기　→','enterBook(fresh())','green')+btn('작품 파일 열기',"$d('restore').click()"))+'</div>'+artLocal+'</section><section class=readstrip><div class=grow><b>친구의 책을 읽어요</b><div>기억에 남는 장면을 서평으로 남겨 보세요.</div></div>'+padButton('친구 책 읽기 ↗')+btn('서평 수첩','gallery11()')+'</section><div class=mast><h2>이 기기의 책장</h2><span>'+shelf.length+'권</span><div class=grow></div>'+btn('이용 방법','help()')+'</div><div class=bookgrid>'+shelf.map(cardLocal).join('')+'</div>'+(!shelf.length?'<p class=blank>첫 이야기를 시작하면 여기에 나타나요.</p>':'')+'<p class=care>같은 브라우저를 쓰는 사람은 이 책장을 볼 수 있어요. 공용 기기에서는 파일을 저장한 뒤 기록을 지워 주세요.<br>기기를 바꾸거나 브라우저 기록을 지우기 전에 꼭 작품 파일을 저장하세요.</p></main>'
+ gate.innerHTML='<main class=landing><div class=mast><b>꿈책방</b><span>어린이 작가의 작업실 · 14.2</span><div class=grow></div>'+btn('교사용 수업 링크','lesson()')+'</div>'+(notice?'<p class=warning>'+esc(notice)+'</p>':'')+'<section class=welcome><div><div class=eyebrow>'+esc(cfg.name)+'</div><h1>한 문장씩,<br>내 이야기가 책이 돼요.</h1><p>원고 '+cfg.min+'자 이상　·　본문 '+cfg.target+'쪽 이상</p>'+row(btn('새 동화 쓰기　→','enterBook(fresh())','green')+btn('작품 파일 열기',"$d('restore').click()"))+'</div>'+artLocal+'</section><section class=readstrip><div class=grow><b>친구의 책을 읽어요</b><div>기억에 남는 장면을 서평으로 남겨 보세요.</div></div>'+padButton('친구 책 읽기 ↗')+btn('서평 수첩','gallery11()')+'</section><div class=mast><h2>이 기기의 책장</h2><span>'+shelf.length+'권</span><div class=grow></div>'+btn('이용 방법','help()')+'</div><div class=bookgrid>'+shelf.map(cardLocal).join('')+'</div>'+(!shelf.length?'<p class=blank>첫 이야기를 시작하면 여기에 나타나요.</p>':'')+'<p class=care>같은 브라우저를 쓰는 사람은 이 책장을 볼 수 있어요. 공용 기기에서는 파일을 저장한 뒤 기록을 지워 주세요.<br>기기를 바꾸거나 브라우저 기록을 지우기 전에 꼭 작품 파일을 저장하세요.</p></main>'
  window.scrollTo(0,0)
 }
 
